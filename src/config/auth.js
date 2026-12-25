@@ -25,7 +25,7 @@ const createAuth = () => {
         },
 
         role: {
-          type: ["Admin", "Operator", "Customer"],
+          type: "string",
           defaultValue: "Customer",
           input: false,
         },

@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -8,6 +7,7 @@ import { connectDB } from "./src/config/db.js";
 import { createAuth } from "./src/config/auth.js";
 import verifyToken from "./src/middlewares/verifyToken.js";
 import verifyRole from "./src/middlewares/verifyRole.js";
+import router from "./src/routes/index.js";
 
 const app = express();
 
@@ -28,6 +28,9 @@ const startServer = async () => {
   app.all("/api/auth/*splat", toNodeHandler(auth));
 
   app.use(express.json());
+
+  // Main API Routes
+  app.use("/api", router);
 
   app.get("/", (req, res) => {
     res.status(200).json({
