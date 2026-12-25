@@ -1,4 +1,4 @@
-const { MongoClient } = require("mongodb");
+import { MongoClient } from "mongodb";
 
 const uri = process.env.MONGODB_URI;
 
@@ -29,4 +29,4 @@ const getDB = () => {
   return db;
 };
 
-module.exports = { connectDB, getDB };
+export { connectDB, getDB };
