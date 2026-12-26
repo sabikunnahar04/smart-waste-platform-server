@@ -1,6 +1,8 @@
+
 import {
   createCategory,
   getAllCategories,
+  getActiveCategories,
   getCategoryById,
   updateCategory,
   deleteCategory,
@@ -8,27 +10,27 @@ import {
 
 import { sendResponse } from "../../../utils/apiResponse.js";
 import { ObjectId } from "mongodb";
+import uploadToCloudinary from "../../../utils/uploadToCloudinary.js";
 
 
 const createCategoryController = async (req, res) => {
   try {
-    const { name, description, image, pricePerKg, isActive } = req.body;
+    const { name, description, pricePerKg, isActive } = req.body;
 
     if (
       typeof name !== "string" ||
       !name.trim() ||
       typeof description !== "string" ||
       !description.trim() ||
-      typeof image !== "string" ||
-      !image.trim() ||
+      !req.file ||
       pricePerKg === undefined ||
-      typeof isActive !== "boolean"
+      isActive === undefined
     ) {
       return sendResponse(
         res,
         400,
         false,
-        "Please provide all required category fields"
+        "Please provide all required category fields and image"
       );
     }
 
@@ -38,12 +40,14 @@ const createCategoryController = async (req, res) => {
       return sendResponse(res, 400, false, "Invalid price per kg");
     }
 
+    const imageResult = await uploadToCloudinary(req.file.buffer);
+
     const category = await createCategory({
       name,
       description,
-      image,
+      image: imageResult.secure_url,
       pricePerKg: price,
-      isActive,
+      isActive: isActive === "true",
     });
 
     return sendResponse(
@@ -68,6 +72,23 @@ const getAllCategoriesController = async (req, res) => {
       200,
       true,
       "Categories fetched successfully",
+      categories
+    );
+  } catch (error) {
+    return sendResponse(res, 500, false, error.message);
+  }
+};
+
+
+const getActiveCategoriesController = async (req, res) => {
+  try {
+    const categories = await getActiveCategories();
+
+    return sendResponse(
+      res,
+      200,
+      true,
+      "Active categories fetched successfully",
       categories
     );
   } catch (error) {
@@ -117,35 +138,22 @@ const updateCategoryController = async (req, res) => {
       return sendResponse(res, 404, false, "Category not found");
     }
 
-    const allowedFields = [
-      "name",
-      "description",
-      "image",
-      "pricePerKg",
-      "isActive",
-    ];
+    const { name, description, pricePerKg, isActive } = req.body;
 
-    const fields = Object.keys(req.body);
+    const updates = {};
 
-    if (fields.length === 0 || fields.some((field) => !allowedFields.includes(field))) {
-      return sendResponse(res, 400, false, "Invalid update fields");
+    if (name !== undefined) {
+      if (typeof name !== "string" || !name.trim()) {
+        return sendResponse(res, 400, false, "Invalid category name");
+      }
+      updates.name = name.trim();
     }
 
-    const { name, description, image, pricePerKg, isActive } = req.body;
-
-    if (name !== undefined && (typeof name !== "string" || !name.trim())) {
-      return sendResponse(res, 400, false, "Invalid category name");
-    }
-
-    if (
-      description !== undefined &&
-      (typeof description !== "string" || !description.trim())
-    ) {
-      return sendResponse(res, 400, false, "Invalid description");
-    }
-
-    if (image !== undefined && (typeof image !== "string" || !image.trim())) {
-      return sendResponse(res, 400, false, "Invalid image");
+    if (description !== undefined) {
+      if (typeof description !== "string" || !description.trim()) {
+        return sendResponse(res, 400, false, "Invalid description");
+      }
+      updates.description = description.trim();
     }
 
     if (pricePerKg !== undefined) {
@@ -155,14 +163,27 @@ const updateCategoryController = async (req, res) => {
         return sendResponse(res, 400, false, "Invalid price per kg");
       }
 
-      req.body.pricePerKg = price;
+      updates.pricePerKg = price;
     }
 
-    if (isActive !== undefined && typeof isActive !== "boolean") {
-      return sendResponse(res, 400, false, "isActive must be true or false");
+    if (isActive !== undefined) {
+      if (isActive !== "true" && isActive !== "false") {
+        return sendResponse(res, 400, false, "Invalid isActive value");
+      }
+
+      updates.isActive = isActive === "true";
     }
 
-    const updatedCategory = await updateCategory(id, req.body);
+    if (req.file) {
+      const imageResult = await uploadToCloudinary(req.file.buffer);
+      updates.image = imageResult.secure_url;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return sendResponse(res, 400, false, "No valid update fields provided");
+    }
+
+    const updatedCategory = await updateCategory(id, updates);
 
     return sendResponse(
       res,
@@ -202,9 +223,11 @@ const deleteCategoryController = async (req, res) => {
   }
 };
 
+
 export {
   createCategoryController,
   getAllCategoriesController,
+  getActiveCategoriesController,
   getCategoryByIdController,
   updateCategoryController,
   deleteCategoryController,

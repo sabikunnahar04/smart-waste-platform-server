@@ -32,6 +32,15 @@ const getAllCategories = async () => {
     .toArray();
 };
 
+const getActiveCategories = async () => {
+  const categories = getCategoryCollection();
+
+  return await categories
+    .find({ isActive: true })
+    .sort({ createdAt: -1 })
+    .toArray();
+};
+
 
 const getCategoryById = async (id) => {
   const categories = getCategoryCollection();
@@ -97,6 +106,7 @@ const deleteCategory = async (id) => {
 export {
   createCategory,
   getAllCategories,
+   getActiveCategories,
   getCategoryById,
   updateCategory,
   deleteCategory,
