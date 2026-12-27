@@ -9,6 +9,7 @@ import adminRequestRoutes from "../modules/admin/requests/request.routes.js";
 
 import requestRoutes from "../modules/customer/routes/request.routes.js";
 import customerRoutes from "../modules/customer/customer.routes.js";
+import operatorDashboardRoutes from "../modules/operator/dashboard/dashboard.routes.js";
 
 const router = express.Router();
 
@@ -20,5 +21,6 @@ router.use("/admin/requests", adminRequestRoutes);
 
 router.use("/customer", customerRoutes);
 router.use("/customer/requests", requestRoutes);
+router.use("/operator/dashboard", operatorDashboardRoutes);
 
 export default router;
