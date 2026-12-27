@@ -2,6 +2,7 @@ import {
   createRequest,
   getMyRequests,
   getRequestById,
+  cancelRequest,
 } from "../services/request.service.js";
 
 import { sendResponse } from "../../../utils/apiResponse.js";
@@ -71,8 +72,30 @@ const getRequestByIdController = async (req, res) => {
   }
 };
 
+const cancelRequestController = async (req, res) => {
+  try {
+    const request = await cancelRequest(req.params.id, req.user);
+
+    return sendResponse(
+      res,
+      200,
+      true,
+      "Request cancelled successfully!",
+      request
+    );
+  } catch (error) {
+    return sendResponse(
+      res,
+      400,
+      false,
+      error.message
+    );
+  }
+};
+
 export {
   createRequestController,
   getMyRequestsController,
   getRequestByIdController,
+  cancelRequestController,
 };

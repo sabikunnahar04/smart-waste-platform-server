@@ -8,6 +8,7 @@ import {
   createRequestController,
   getMyRequestsController,
   getRequestByIdController,
+  cancelRequestController,
 } from "../controllers/request.controller.js";
 
 const router = express.Router();
@@ -31,6 +32,13 @@ router.get(
   verifyToken,
   verifyRole("Customer"),
   getRequestByIdController
+);
+
+router.patch(
+  "/:id/cancel",
+  verifyToken,
+  verifyRole("Customer"),
+  cancelRequestController
 );
 
 export default router;

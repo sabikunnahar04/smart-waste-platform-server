@@ -205,4 +205,53 @@ const getRequestById = async (requestId, authenticatedUser) => {
   return request;
 };
 
-export { createRequest, getMyRequests, getRequestById };
+const cancelRequest = async (requestId, authenticatedUser) => {
+  if (!ObjectId.isValid(requestId)) {
+    throw new Error("Invalid request ID!");
+  }
+
+  const db = getDB();
+
+  const users = db.collection("user");
+  const requests = getRequestCollection();
+
+  const customer = await users.findOne({
+    email: authenticatedUser.email,
+    role: "Customer",
+  });
+
+  if (!customer) {
+    throw new Error("Customer account not found!");
+  }
+
+  const request = await requests.findOne({
+    _id: new ObjectId(requestId),
+    "customer.userId": customer._id,
+  });
+
+  if (!request) {
+    throw new Error("Request not found!");
+  }
+
+  const allowedStatuses = ["REQUESTED", "APPROVED", "SCHEDULED"];
+
+  if (!allowedStatuses.includes(request.status)) {
+    throw new Error("This request cannot be cancelled!");
+  }
+
+  await requests.updateOne(
+    { _id: request._id },
+    {
+      $set: {
+        status: "CANCELLED",
+        updatedAt: new Date(),
+      },
+    }
+  );
+
+  return await requests.findOne({
+    _id: request._id,
+  });
+};
+
+export { createRequest, getMyRequests, getRequestById, cancelRequest };
