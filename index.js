@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -6,8 +7,8 @@ import { toNodeHandler } from "better-auth/node";
 import { connectDB } from "./src/config/db.js";
 import { createAuth } from "./src/config/auth.js";
 import verifyToken from "./src/middlewares/verifyToken.js";
-import verifyRole from "./src/middlewares/verifyRole.js";
 import router from "./src/routes/index.js";
+import paymentWebhookRoutes from "./src/modules/customer/routes/payment.webhook.routes.js";
 
 const app = express();
 
@@ -26,6 +27,9 @@ const startServer = async () => {
   const auth = createAuth();
 
   app.all("/api/auth/*splat", toNodeHandler(auth));
+
+  // Stripe Webhook must come before express.json()
+  app.use("/api/webhooks", paymentWebhookRoutes);
 
   app.use(express.json());
 
