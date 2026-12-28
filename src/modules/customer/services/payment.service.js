@@ -41,7 +41,6 @@ const createCheckoutSession = async (authenticatedUser, requestId) => {
     throw new Error("Invalid final fee!");
   }
 
-  // Convert BDT to USD for Stripe Test Payment
   const exchangeRate = Number(process.env.BDT_TO_USD_RATE);
 
   if (!exchangeRate || exchangeRate <= 0) {
@@ -56,7 +55,6 @@ const createCheckoutSession = async (authenticatedUser, requestId) => {
     );
   }
 
-  // Reuse an existing pending Checkout Session
   const existingPayment = await paymentsCollection.findOne({
     requestId: request._id,
     status: "PENDING",
@@ -67,8 +65,8 @@ const createCheckoutSession = async (authenticatedUser, requestId) => {
   }
 
   const session = await stripe.checkout.sessions.create({
-  mode: "payment",
-  allowed_payment_method_types: ["card"],
+    mode: "payment",
+    allowed_payment_method_types: ["card"],
     customer_email: request.customer.email,
     line_items: [
       {
@@ -85,6 +83,12 @@ const createCheckoutSession = async (authenticatedUser, requestId) => {
     metadata: {
       requestId: request._id.toString(),
       customerId: authenticatedUser.id,
+    },
+    payment_intent_data: {
+      metadata: {
+        requestId: request._id.toString(),
+        customerId: authenticatedUser.id,
+      },
     },
     success_url: `${process.env.CLIENT_URL}/dashboard/requests/${requestId}?payment=success`,
     cancel_url: `${process.env.CLIENT_URL}/dashboard/requests/${requestId}?payment=cancelled`,
