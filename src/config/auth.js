@@ -1,3 +1,4 @@
+
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { jwt } from "better-auth/plugins";
@@ -12,6 +13,13 @@ const createAuth = () => {
 
     baseURL: process.env.BETTER_AUTH_URL,
     trustedOrigins: [process.env.CLIENT_URL],
+
+    advanced: {
+      defaultCookieAttributes: {
+        sameSite: "none",
+        secure: true,
+      },
+    },
 
     emailAndPassword: {
       enabled: true,
