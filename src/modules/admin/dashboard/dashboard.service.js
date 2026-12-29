@@ -1,3 +1,4 @@
+
 import { getDB } from "../../../config/db.js";
 import { getPaymentCollection } from "../../customer/models/payment.model.js";
 
@@ -24,6 +25,7 @@ const getDashboardStats = async () => {
     monthlyRevenue,
     monthlyWaste,
     areaWiseStats,
+    recyclingCenterStats,
   ] = await Promise.all([
     // Total Customers
     users.countDocuments({ role: "Customer" }),
@@ -231,6 +233,69 @@ const getDashboardStats = async () => {
         },
       },
     ]).toArray(),
+
+    // Recycling Center Performance
+    requests.aggregate([
+      {
+        $match: {
+          "recyclingCenter.centerId": { $exists: true, $ne: null },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            centerId: "$recyclingCenter.centerId",
+            centerName: "$recyclingCenter.name",
+            location: "$recyclingCenter.location",
+          },
+          totalRequests: { $sum: 1 },
+          totalRecyclableWeight: {
+            $sum: {
+              $reduce: {
+                input: { $ifNull: ["$categories", []] },
+                initialValue: 0,
+                in: {
+                  $add: [
+                    "$$value",
+                    { $ifNull: ["$$this.recyclableWeight", 0] },
+                  ],
+                },
+              },
+            },
+          },
+          totalNonRecyclableWeight: {
+            $sum: {
+              $reduce: {
+                input: { $ifNull: ["$categories", []] },
+                initialValue: 0,
+                in: {
+                  $add: [
+                    "$$value",
+                    { $ifNull: ["$$this.nonRecyclableWeight", 0] },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          centerId: "$_id.centerId",
+          centerName: "$_id.centerName",
+          location: "$_id.location",
+          totalRequests: 1,
+          totalRecyclableWeight: 1,
+          totalNonRecyclableWeight: 1,
+        },
+      },
+      {
+        $sort: {
+          totalRecyclableWeight: -1,
+        },
+      },
+    ]).toArray(),
   ]);
 
   return {
@@ -255,6 +320,8 @@ const getDashboardStats = async () => {
     monthlyWaste,
     categoryDistribution,
     areaWiseStats,
+    recyclingCenterStats,
+
     recycledVsNonRecycled: [
       {
         type: "Recycled",
@@ -265,6 +332,7 @@ const getDashboardStats = async () => {
         totalWeight: recyclingStats[0]?.totalNonRecycledWaste || 0,
       },
     ],
+
     requestStatusDistribution,
   };
 };
