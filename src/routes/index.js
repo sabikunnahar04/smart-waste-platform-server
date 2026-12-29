@@ -1,3 +1,4 @@
+
 import express from "express";
 
 import categoryRoutes from "../modules/admin/routes/category.routes.js";
@@ -14,6 +15,8 @@ import paymentRoutes from "../modules/customer/routes/payment.routes.js";
 
 import recyclingCenterRoutes from "../modules/recycling/routes/recyclingCenter.routes.js";
 
+import aiRoutes from "../modules/ai/routes/ai.routes.js";
+
 const router = express.Router();
 
 router.use("/admin/categories", categoryRoutes);
@@ -29,5 +32,7 @@ router.use("/operator/requests", operatorRequestRoutes);
 router.use("/customer/payments", paymentRoutes);
 
 router.use("/operator/recycling-centers", recyclingCenterRoutes);
+
+router.use("/ai", aiRoutes);
 
 export default router;
