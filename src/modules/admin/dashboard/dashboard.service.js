@@ -1,11 +1,12 @@
-
 import { getDB } from "../../../config/db.js";
+import { getPaymentCollection } from "../../customer/models/payment.model.js";
 
 const getDashboardStats = async () => {
   const db = getDB();
 
   const users = db.collection("user");
   const requests = db.collection("requests");
+  const payments = getPaymentCollection();
 
   const [
     totalCustomers,
@@ -17,19 +18,32 @@ const getDashboardStats = async () => {
     requestStatusDistribution,
     monthlyRequests,
     categoryDistribution,
+    wasteStats,
+    recyclingStats,
+    revenueStats,
+    monthlyRevenue,
+    monthlyWaste,
+    areaWiseStats,
   ] = await Promise.all([
+    // Total Customers
     users.countDocuments({ role: "Customer" }),
 
+    // Total Operators
     users.countDocuments({ role: "Operator" }),
 
+    // Total Requests
     requests.countDocuments(),
 
+    // Pending Requests
     requests.countDocuments({ status: "REQUESTED" }),
 
+    // Scheduled Requests
     requests.countDocuments({ status: "SCHEDULED" }),
 
+    // Completed Requests
     requests.countDocuments({ status: "COMPLETED" }),
 
+    // Request Status Distribution
     requests.aggregate([
       {
         $group: {
@@ -46,6 +60,7 @@ const getDashboardStats = async () => {
       },
     ]).toArray(),
 
+    // Monthly Requests
     requests.aggregate([
       {
         $group: {
@@ -64,12 +79,20 @@ const getDashboardStats = async () => {
       },
     ]).toArray(),
 
+    // Category Distribution by Actual Collected Weight
     requests.aggregate([
-      { $unwind: "$categories" },
+      {
+        $unwind: "$categories",
+      },
+      {
+        $match: {
+          "categories.actualWeight": { $exists: true },
+        },
+      },
       {
         $group: {
           _id: "$categories.categoryName",
-          totalWeight: { $sum: "$categories.estimatedWeight" },
+          totalWeight: { $sum: "$categories.actualWeight" },
         },
       },
       {
@@ -77,6 +100,134 @@ const getDashboardStats = async () => {
           _id: 0,
           category: "$_id",
           totalWeight: 1,
+        },
+      },
+    ]).toArray(),
+
+    // Total Waste Collected
+    requests.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalWasteCollected: {
+            $sum: { $ifNull: ["$actualTotalWeight", 0] },
+          },
+        },
+      },
+    ]).toArray(),
+
+    // Total Recycled and Non-Recycled Waste
+    requests.aggregate([
+      {
+        $unwind: "$categories",
+      },
+      {
+        $group: {
+          _id: null,
+          totalRecycledWaste: {
+            $sum: { $ifNull: ["$categories.recyclableWeight", 0] },
+          },
+          totalNonRecycledWaste: {
+            $sum: { $ifNull: ["$categories.nonRecyclableWeight", 0] },
+          },
+        },
+      },
+    ]).toArray(),
+
+    // Total Revenue from Successful Payments
+    payments.aggregate([
+      {
+        $match: {
+          status: "PAID",
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalRevenue: {
+            $sum: "$finalFeeBDT",
+          },
+        },
+      },
+    ]).toArray(),
+
+    // Monthly Revenue
+    payments.aggregate([
+      {
+        $match: {
+          status: "PAID",
+          paidAt: { $exists: true },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            year: { $year: "$paidAt" },
+            month: { $month: "$paidAt" },
+          },
+          totalRevenue: { $sum: "$finalFeeBDT" },
+        },
+      },
+      {
+        $sort: {
+          "_id.year": 1,
+          "_id.month": 1,
+        },
+      },
+    ]).toArray(),
+
+    // Monthly Waste Collection
+    requests.aggregate([
+      {
+        $match: {
+          collectedAt: { $exists: true },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            year: { $year: "$collectedAt" },
+            month: { $month: "$collectedAt" },
+          },
+          totalWaste: {
+            $sum: { $ifNull: ["$actualTotalWeight", 0] },
+          },
+        },
+      },
+      {
+        $sort: {
+          "_id.year": 1,
+          "_id.month": 1,
+        },
+      },
+    ]).toArray(),
+
+    // Area-wise Collection Statistics
+    requests.aggregate([
+      {
+        $match: {
+          "area.name": { $exists: true },
+          actualTotalWeight: { $exists: true },
+        },
+      },
+      {
+        $group: {
+          _id: "$area.name",
+          totalRequests: { $sum: 1 },
+          totalWaste: { $sum: "$actualTotalWeight" },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          area: "$_id",
+          totalRequests: 1,
+          totalWaste: 1,
+        },
+      },
+      {
+        $sort: {
+          totalWaste: -1,
         },
       },
     ]).toArray(),
@@ -90,15 +241,30 @@ const getDashboardStats = async () => {
     scheduledRequests,
     completedRequests,
 
-    // These will be connected to collection and payment features later.
-    totalWasteCollected: 0,
-    totalRecycledWaste: 0,
-    totalRevenue: 0,
+    totalWasteCollected: wasteStats[0]?.totalWasteCollected || 0,
+
+    totalRecycledWaste: recyclingStats[0]?.totalRecycledWaste || 0,
+
+    totalRevenue: revenueStats[0]?.totalRevenue || 0,
+
+    totalNonRecycledWaste:
+      recyclingStats[0]?.totalNonRecycledWaste || 0,
 
     monthlyRequests,
-    monthlyRevenue: [],
+    monthlyRevenue,
+    monthlyWaste,
     categoryDistribution,
-    recycledVsNonRecycled: [],
+    areaWiseStats,
+    recycledVsNonRecycled: [
+      {
+        type: "Recycled",
+        totalWeight: recyclingStats[0]?.totalRecycledWaste || 0,
+      },
+      {
+        type: "Non-Recycled",
+        totalWeight: recyclingStats[0]?.totalNonRecycledWaste || 0,
+      },
+    ],
     requestStatusDistribution,
   };
 };

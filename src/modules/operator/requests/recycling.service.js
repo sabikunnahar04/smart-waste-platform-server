@@ -1,6 +1,6 @@
-
 import { ObjectId } from "mongodb";
 import { getRequestCollection } from "../../customer/models/request.model.js";
+import { getRecyclingCenterCollection } from "../../recycling/models/recyclingCenter.model.js";
 
 const saveRecyclingData = async (
   requestId,
@@ -15,7 +15,11 @@ const saveRecyclingData = async (
     throw new Error("Invalid Operator ID!");
   }
 
-  const { categories, recyclingNotes } = recyclingData;
+  const {
+    categories,
+    recyclingNotes,
+    recyclingCenterId,
+  } = recyclingData;
 
   if (!Array.isArray(categories) || categories.length === 0) {
     throw new Error("Recycling information is required!");
@@ -35,7 +39,35 @@ const saveRecyclingData = async (
   }
 
   if (request.status !== "PAID" || request.paymentStatus !== "PAID") {
-    throw new Error("Recycling can only be recorded after successful payment!");
+    throw new Error(
+      "Recycling can only be recorded after successful payment!"
+    );
+  }
+
+  // Optional Recycling Center validation
+  let recyclingCenter = null;
+
+  if (recyclingCenterId) {
+    if (!ObjectId.isValid(recyclingCenterId)) {
+      throw new Error("Invalid Recycling Center ID!");
+    }
+
+    const centersCollection = getRecyclingCenterCollection();
+
+    const center = await centersCollection.findOne({
+      _id: new ObjectId(recyclingCenterId),
+      status: "ACTIVE",
+    });
+
+    if (!center) {
+      throw new Error("Selected Recycling Center not found or inactive!");
+    }
+
+    recyclingCenter = {
+      centerId: center._id,
+      name: center.name,
+      location: center.location,
+    };
   }
 
   if (
@@ -56,7 +88,9 @@ const saveRecyclingData = async (
     }
 
     const actualWeight = Number(savedCategory.actualWeight);
-    const recyclableWeight = Number(submittedCategory.recyclableWeight);
+    const recyclableWeight = Number(
+      submittedCategory.recyclableWeight
+    );
     const nonRecyclableWeight = Number(
       submittedCategory.nonRecyclableWeight
     );
@@ -71,10 +105,7 @@ const saveRecyclingData = async (
       throw new Error("Please enter valid recycling weights!");
     }
 
-    if (
-      recyclableWeight < 0 ||
-      nonRecyclableWeight < 0
-    ) {
+    if (recyclableWeight < 0 || nonRecyclableWeight < 0) {
       throw new Error("Recycling weights cannot be negative!");
     }
 
@@ -113,6 +144,7 @@ const saveRecyclingData = async (
     {
       $set: {
         categories: updatedCategories,
+        recyclingCenter,
         recyclingNotes: recyclingNotes?.trim() || "",
         recyclingStatus: allProcessed ? "PROCESSED" : "PENDING",
         status: allProcessed ? "COMPLETED" : "PAID",
