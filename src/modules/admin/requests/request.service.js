@@ -2,6 +2,18 @@
 import { ObjectId } from "mongodb";
 import { getRequestCollection } from "./request.model.js";
 import { getOperatorCollection } from "../operators/operator.model.js";
+import { createNotification } from "../../notifications/services/notification.service.js";
+
+// Create Notification Safely
+const sendNotificationSafely = async (notificationData) => {
+  try {
+    if (notificationData.userEmail) {
+      await createNotification(notificationData);
+    }
+  } catch (error) {
+    console.error("Notification Error:", error.message);
+  }
+};
 
 const getAllRequests = async (query = {}) => {
   const requests = getRequestCollection();
@@ -101,7 +113,27 @@ const approveRequest = async (requestId, operatorId) => {
     }
   );
 
-  return await requests.findOne({ _id: request._id });
+  const updatedRequest = await requests.findOne({
+    _id: request._id,
+  });
+
+  // Notify Customer
+  await sendNotificationSafely({
+    userEmail: request.customer.email,
+    title: "Request Approved",
+    message: `Your pickup request ${request.requestNumber} has been approved.`,
+    type: "SUCCESS",
+  });
+
+  // Notify Operator
+  await sendNotificationSafely({
+    userEmail: operator.email,
+    title: "New Request Assigned",
+    message: `Pickup request ${request.requestNumber} has been assigned to you.`,
+    type: "INFO",
+  });
+
+  return updatedRequest;
 };
 
 const rejectRequest = async (requestId, reason) => {
@@ -141,7 +173,17 @@ const rejectRequest = async (requestId, reason) => {
     }
   );
 
-  return await requests.findOne({ _id: request._id });
+  // Notify Customer
+  await sendNotificationSafely({
+    userEmail: request.customer.email,
+    title: "Request Rejected",
+    message: `Your pickup request ${request.requestNumber} has been rejected. Reason: ${reason.trim()}`,
+    type: "WARNING",
+  });
+
+  return await requests.findOne({
+    _id: request._id,
+  });
 };
 
 export {

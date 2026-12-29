@@ -2,12 +2,11 @@
 import { ObjectId } from "mongodb";
 import { randomBytes } from "crypto";
 
-
 import { getRequestCollection } from "../models/request.model.js";
 import { getCategoryCollection } from "../../../modules/admin/models/category.model.js";
 import { getAreaCollection } from "../../../modules/admin/areas/area.model.js";
 import { getDB } from "../../../config/db.js";
-
+import { createNotification } from "../../notifications/services/notification.service.js";
 
 const createRequest = async (requestData, authenticatedUser) => {
   const db = getDB();
@@ -16,7 +15,6 @@ const createRequest = async (requestData, authenticatedUser) => {
   const requests = getRequestCollection();
   const categories = getCategoryCollection();
   const areas = getAreaCollection();
-  console.log("Authenticated User:", authenticatedUser);
 
   const customer = await users.findOne({
     email: authenticatedUser.email,
@@ -144,9 +142,44 @@ const createRequest = async (requestData, authenticatedUser) => {
 
   const result = await requests.insertOne(newRequest);
 
-  return await requests.findOne({
+  const createdRequest = await requests.findOne({
     _id: result.insertedId,
   });
+
+  // Customer Notification
+  try {
+    await createNotification({
+      userEmail: customer.email,
+      title: "Request Submitted",
+      message: `Your pickup request ${requestNumber} has been submitted successfully.`,
+      type: "SUCCESS",
+    });
+  } catch (error) {
+    console.error("Customer Notification Error:", error.message);
+  }
+
+  // Admin Notification
+  try {
+    const admins = await users
+      .find({ role: "Admin" })
+      .project({ email: 1 })
+      .toArray();
+
+    for (const admin of admins) {
+      if (admin.email) {
+        await createNotification({
+          userEmail: admin.email,
+          title: "New Pickup Request",
+          message: `A new pickup request ${requestNumber} has been submitted by ${customer.name}.`,
+          type: "INFO",
+        });
+      }
+    }
+  } catch (error) {
+    console.error("Admin Notification Error:", error.message);
+  }
+
+  return createdRequest;
 };
 
 const getMyRequests = async (authenticatedUser) => {
