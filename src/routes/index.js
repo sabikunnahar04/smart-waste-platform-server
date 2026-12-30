@@ -17,6 +17,7 @@ import recyclingCenterRoutes from "../modules/recycling/routes/recyclingCenter.r
 
 import aiRoutes from "../modules/ai/routes/ai.routes.js";
 import notificationRoutes from "../modules/notifications/routes/notification.routes.js";
+import customerProfileRoutes from "../modules/customer/profile.routes.js";
 
 const router = express.Router();
 
@@ -25,7 +26,7 @@ router.use("/admin/dashboard", dashboardRoutes);
 router.use("/admin/areas", areaRoutes);
 router.use("/admin/operators", operatorRoutes);
 router.use("/admin/requests", adminRequestRoutes);
-
+router.use("/customer", customerProfileRoutes);
 router.use("/customer", customerRoutes);
 router.use("/customer/requests", requestRoutes);
 router.use("/operator/dashboard", operatorDashboardRoutes);
