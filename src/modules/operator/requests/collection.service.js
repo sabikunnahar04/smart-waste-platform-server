@@ -1,6 +1,7 @@
 
 import { ObjectId } from "mongodb";
 import { getRequestCollection } from "../../customer/models/request.model.js";
+import { createNotification } from "../../notifications/services/notification.service.js";
 
 const collectRequest = async (requestId, authenticatedUser, collectionData) => {
   if (!ObjectId.isValid(requestId)) {
@@ -94,6 +95,20 @@ const collectRequest = async (requestId, authenticatedUser, collectionData) => {
 
   if (result.modifiedCount !== 1) {
     throw new Error("Collection could not be saved. Please try again!");
+  }
+
+  // Notify Customer
+  try {
+    if (request.customer?.email) {
+      await createNotification({
+        userEmail: request.customer.email,
+        title: "Waste Collected",
+        message: `Your waste collection for request ${request.requestNumber} has been completed. Final fee: ${Number(finalFee.toFixed(2))}.`,
+        type: "SUCCESS",
+      });
+    }
+  } catch (notificationError) {
+    console.error("Collection notification error:", notificationError);
   }
 
   return await requestsCollection.findOne(filter);

@@ -1,5 +1,7 @@
+
 import { ObjectId } from "mongodb";
 import { getRequestCollection } from "../../customer/models/request.model.js";
+import { createNotification } from "../../notifications/services/notification.service.js";
 
 const schedulePickup = async (requestId, authenticatedUser, scheduleData) => {
   if (!ObjectId.isValid(requestId)) {
@@ -58,6 +60,20 @@ const schedulePickup = async (requestId, authenticatedUser, scheduleData) => {
 
   if (result.modifiedCount !== 1) {
     throw new Error("Request could not be scheduled. Please try again!");
+  }
+
+  // Notify Customer
+  try {
+    if (request.customer?.email) {
+      await createNotification({
+        userEmail: request.customer.email,
+        title: "Pickup Scheduled",
+        message: `Your pickup request ${request.requestNumber} has been scheduled for ${scheduledDate} at ${scheduledTime}.`,
+        type: "SUCCESS",
+      });
+    }
+  } catch (notificationError) {
+    console.error("Schedule notification error:", notificationError);
   }
 
   return await requestsCollection.findOne(filter);

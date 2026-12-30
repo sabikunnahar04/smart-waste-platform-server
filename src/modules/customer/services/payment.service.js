@@ -90,7 +90,7 @@ const createCheckoutSession = async (authenticatedUser, requestId) => {
         customerId: authenticatedUser.id,
       },
     },
-    success_url: `${process.env.CLIENT_URL}/dashboard/requests/${requestId}?payment=success`,
+    success_url: `${process.env.CLIENT_URL}/dashboard/payment-success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${process.env.CLIENT_URL}/dashboard/requests/${requestId}?payment=cancelled`,
   });
 
@@ -120,4 +120,55 @@ const createCheckoutSession = async (authenticatedUser, requestId) => {
   return { url: session.url };
 };
 
-export { createCheckoutSession };
+// Get Customer Payment History
+const getMyPayments = async (authenticatedUser) => {
+  if (!ObjectId.isValid(authenticatedUser.id)) {
+    throw new Error("Invalid Customer ID!");
+  }
+
+  const paymentsCollection = getPaymentCollection();
+
+  const payments = await paymentsCollection
+    .find({
+      customerId: new ObjectId(authenticatedUser.id),
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  return payments;
+};
+
+// Verify Customer Payment Status
+const getPaymentStatus = async (authenticatedUser, sessionId) => {
+  if (!ObjectId.isValid(authenticatedUser.id)) {
+    throw new Error("Invalid Customer ID!");
+  }
+
+  if (!sessionId) {
+    throw new Error("Stripe Session ID is required!");
+  }
+
+  const paymentsCollection = getPaymentCollection();
+
+  const payment = await paymentsCollection.findOne({
+    stripeSessionId: sessionId,
+    customerId: new ObjectId(authenticatedUser.id),
+  });
+
+  if (!payment) {
+    throw new Error("Payment record not found!");
+  }
+
+  return {
+    requestNumber: payment.requestNumber,
+    amount: payment.finalFeeBDT,
+    status: payment.status,
+    paidAt: payment.paidAt || null,
+  };
+};
+
+export {
+  createCheckoutSession,
+  getMyPayments,
+  getPaymentStatus,
+};

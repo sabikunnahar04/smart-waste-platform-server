@@ -1,5 +1,10 @@
 
-import { createCheckoutSession } from "../services/payment.service.js";
+import {
+  createCheckoutSession,
+  getMyPayments,
+  getPaymentStatus,
+} from "../services/payment.service.js";
+
 import { sendResponse } from "../../../utils/apiResponse.js";
 
 const createCheckoutSessionController = async (req, res) => {
@@ -14,13 +19,47 @@ const createCheckoutSessionController = async (req, res) => {
       result
     );
   } catch (error) {
-    return sendResponse(
-      res,
-      400,
-      false,
-      error.message
-    );
+    return sendResponse(res, 400, false, error.message);
   }
 };
 
-export { createCheckoutSessionController };
+const getMyPaymentsController = async (req, res) => {
+  try {
+    const result = await getMyPayments(req.user);
+
+    return sendResponse(
+      res,
+      200,
+      true,
+      "Payment history fetched successfully!",
+      result
+    );
+  } catch (error) {
+    return sendResponse(res, 400, false, error.message);
+  }
+};
+
+const getPaymentStatusController = async (req, res) => {
+  try {
+    const result = await getPaymentStatus(
+      req.user,
+      req.params.sessionId
+    );
+
+    return sendResponse(
+      res,
+      200,
+      true,
+      "Payment status fetched successfully!",
+      result
+    );
+  } catch (error) {
+    return sendResponse(res, 400, false, error.message);
+  }
+};
+
+export {
+  createCheckoutSessionController,
+  getMyPaymentsController,
+  getPaymentStatusController,
+};
